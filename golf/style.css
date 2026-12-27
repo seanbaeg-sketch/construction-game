@@ -8,7 +8,7 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;backgrou
 .btn{appearance:none;width:84px;height:84px;padding:0;border:0;border-radius:50%;background:var(--c);color:var(--g);outline:3px dashed var(--g);outline-offset:-10px;box-shadow:0 5px 0 #0B241B;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;transition:transform .12s,box-shadow .12s}
 .btn:active,.sq:active{transform:translateY(4px);box-shadow:0 1px 0 #0B241B}.btn:focus-visible,.sq:focus-visible{box-shadow:0 0 0 5px var(--clay)}
 .btn svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.btn .f{fill:currentColor}
-.x,.mute .w{display:none}.mute .x{display:block}
+.x,.m,[data-s="2"] .w{display:none}[data-s="2"] .x,[data-s="0"] .m{display:block}[data-s="0"] .w{transform:translateY(5px) scale(.94)}.m{stroke:var(--clay);stroke-width:3.4}
 header{position:fixed;top:calc(16px + var(--t));left:calc(18px + var(--l));right:calc(18px + var(--r));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}header .btn{pointer-events:auto}
 .home #bHome{visibility:hidden}
 #shots{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding-top:20px}

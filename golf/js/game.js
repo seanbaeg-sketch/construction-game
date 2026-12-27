@@ -1,12 +1,12 @@
 // 놀이: 당겼다 놓기 → 날아가기 → 단추 달기 → 구멍에 쏙
 import { T, C, world, buildHole, golfer, button, place, cap, threadMat, lerp, clamp, ease, BW } from './fabric.js';
 import { HOLES } from './holes.js';
-import { wake, setOn, play } from './sound.js';
+import { wake, prime, setLevel, setWater, say, hush, play } from './sound.js';
 
 const $ = id => document.getElementById(id), body = document.body, cv = $('cv'), G = 40, BR = 1; // G 중력, BR 공 반지름
 const COLS = [C.y2, C.clay, '#FFFDF6', C.pink, C.blue], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mem = { get() { try { return JSON.parse(localStorage.getItem('stitch-golf') || '{}'); } catch { return {}; } }, put(v) { try { localStorage.setItem('stitch-golf', JSON.stringify(v)); } catch { /* 저장이 안 돼도 놀 수 있어요 */ } } };
-const save = Object.assign({ done: [], mute: false }, mem.get());
+const save = Object.assign({ done: [] }, mem.get()); save.snd ??= save.mute ? 2 : 0; delete save.mute; // snd 0 모두, 1 음악 끔, 2 소리 끔
 
 // ---- 그림 단추 ----
 const BTN = c => `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="${c}" stroke="#12352A" stroke-width="3"/><g fill="#12352A"><circle cx="15" cy="15" r="3"/><circle cx="25" cy="15" r="3"/><circle cx="15" cy="25" r="3"/><circle cx="25" cy="25" r="3"/></g></svg>`;
@@ -38,7 +38,7 @@ const surf = (x, z) => hole.surface(x, z), v = new T.Vector3();
 function clearHole() { for (const b of sewn) { S.remove(b.m); b.m.traverse(o => { if (o.isMesh && o.geometry !== cap) o.geometry.dispose(); o.isInstancedMesh && o.dispose(); }); } sewn = []; trail.count = trailN = 0; aimLine.count = 0; bits.count = 0; parts = []; shots = 0; ghost.visible = false; wetHop = null; $('shots').innerHTML = ''; body.classList.remove('won'); }
 function load(i) {
   clearHole(); hole?.dispose(); idx = i; hole = buildHole(S, HOLES[i], i + 1); const [cx, , cz] = hole.cup; W3.sunAt(cx / 2, mode === 'home' ? cz : cz / 2, mode === 'home' ? 56 : 66);
-  pos.set(0, surf(0, 0).y + BR, 0); vel.set(0, 0, 0); ball.visible = true; ball.scale.setScalar(1); from.copy(pos); snap = true; idle = mode === 'aim' && !save.done.length ? 4 : 0; standBy();
+  pos.set(0, surf(0, 0).y + BR, 0); vel.set(0, 0, 0); ball.visible = true; ball.scale.setScalar(1); from.copy(pos); snap = true; setWater(mode !== 'home' && !!HOLES[i].water); told = false; if (mode === 'aim') say(HOLES[i].say, 700); idle = mode === 'aim' && !save.done.length ? 4 : 0; standBy();
 }
 // 인형을 공 옆에 세워요
 function dirToCup() { v.set(hole.cup[0] - pos.x, 0, hole.cup[2] - pos.z); if (v.lengthSq() < 1) v.set(0, 0, -1); return v.normalize(); }
@@ -74,7 +74,7 @@ function target(dx, dy) { // 손가락 움직임 → 떨어질 자리
   return { x, z, k, near, len, y: surf(x, z).y + BR };
 }
 function launch(t) { const d = Math.hypot(t.x - pos.x, t.z - pos.z), f = .5 + d * .02; return { f, v: [(t.x - pos.x) / f, (t.y - pos.y) / f + G * f / 2, (t.z - pos.z) / f] }; }
-let wasNear = false;
+let wasNear = false, told = false;
 function showAim(t) {
   const L = launch(t), n = 5 + Math.round(t.k * 15), P = u => { const s = u * L.f; return [pos.x + L.v[0] * s, pos.y + L.v[1] * s - G * s * s / 2, pos.z + L.v[2] * s]; }; aimLine.count = n; for (let i = 0; i < n; i++) place(aimLine, i, P((i + .2) / n), P((i + .75) / n), .3); aimLine.instanceMatrix.needsUpdate = true;
   ghost.visible = true; ghost.position.set(t.x, t.y - BR + .3, t.z); halo.visible = t.near; if (t.near && !wasNear) play.near(); wasNear = t.near;
@@ -104,8 +104,8 @@ function settle() { // 멈췄어요
   mode = 'aim'; idle = 0; armTo = 0; standBy();
 }
 function win() {
-  mode = 'won'; endT = 0; cheer = 1; play.cup(); const [x, y, z] = hole.cup; burst(x, y + 1, z, ['#D93A7C', '#F6A9C6', '#FFFDF6', C.y, C.y2], 60, 17, 9); man.position.set(x - 6, y, z + 1); man.rotation.y = .3; W3.shade();
-  const id = HOLES[idx].id; if (!save.done.includes(id)) { save.done.push(id); mem.put(save); } if (id === 'house' || save.done.length === HOLES.length) setTimeout(() => mode === 'won' && play.party(), 1700);
+  mode = 'won'; endT = 0; cheer = 1; play.cup(); say(shots === 1 ? ['우와, 한 번에 쏙!', '한 번에 들어갔다! 최고!'] : ['쏙! 들어갔다!', '잘했어!', '해냈다! 멋져!'], 1500); const [x, y, z] = hole.cup; burst(x, y + 1, z, ['#D93A7C', '#F6A9C6', '#FFFDF6', C.y, C.y2], 60, 17, 9); man.position.set(x - 6, y, z + 1); man.rotation.y = .3; W3.shade();
+  const id = HOLES[idx].id; if (!save.done.includes(id)) { save.done.push(id); mem.put(save); } if (id === 'house' || save.done.length === HOLES.length) setTimeout(() => mode === 'won' && (play.party(), say('우와! 하얀 집까지 다 왔다! 최고야!', 2300)), 1700);
 }
 function step(dt) {
   const [cx, cy, cz] = hole.cup;
@@ -121,11 +121,11 @@ function step(dt) {
   s = surf(pos.x, pos.z); const g = s.y + BR;
   if (s.b && !air) { const lim = BW - BR; if (Math.abs(s.b.v) > lim) { pos.x -= s.b.v - Math.sign(s.b.v) * lim; vel.x *= -.4; } }
   if (pos.y <= g) {
-    if (s.on === 'water') { play.splash(); burst(pos.x, .6, pos.z, ['#A9DDE2', '#FFFFFF', '#4AA9BE'], 34, 13, 5); ball.visible = false; trailN = trail.count = shotTrail; lastPt = null; pos.y = .5; hopTo(from, .8); return; } // 실을 풀고 바로 다시
+    if (s.on === 'water') { play.splash(); say(['풍덩! 다시 해 보자.', '앗, 물에 빠졌다! 또 해 보자.'], 900); burst(pos.x, .6, pos.z, ['#A9DDE2', '#FFFFFF', '#4AA9BE'], 34, 13, 5); ball.visible = false; trailN = trail.count = shotTrail; lastPt = null; pos.y = .5; hopTo(from, .8); return; } // 실을 풀고 바로 다시
     const hit = -vel.y; pos.y = g;
     if (!landed) { landed = true; drawTrail(); sewButton(pos.x, s.y, pos.z); if (Math.hypot(pos.x - cx, pos.z - cz) < 5.2 && s.on === 'green') { const f = .42; vel.set((cx - pos.x) / f, G * f / 2, (cz - pos.z) / f); return; } }
-    if (s.on === 'sand') { play.sand(); burst(pos.x, 1, pos.z, ['#FFFBEF', '#EADFC4'], 22, 8, 5); pos.y -= .25; settle(); return; }
-    if (hit > 3.2) { vel.y = hit * .36; vel.x *= .5; vel.z *= .5; play.bump(); } else vel.y = 0;
+    if (s.on === 'sand') { play.sand(); say('푹! 모래에 빠졌네.', 500); burst(pos.x, 1, pos.z, ['#FFFBEF', '#EADFC4'], 22, 8, 5); pos.y -= .25; settle(); return; }
+    if (hit > 3.2) { vel.y = hit * .36; vel.x *= .5; vel.z *= .5; s.on === 'bridge' ? play.stone() : play.bump(); } else vel.y = 0;
   } else if (!air) pos.y = Math.max(g, pos.y - dt * 20);
   drawTrail(); const sp = Math.hypot(vel.x, vel.z); if (vel.y === 0 && sp < 1.1 && dc > 9) restT += dt; else restT = 0; if (restT > .12 || moveT > 9) settle();
 }
@@ -135,11 +135,12 @@ function hand(on) { const h = $('hand'); if (on === h.classList.contains('on')) 
 
 // ---- 화면 넘기기 ----
 let busy = false;
-function go(m, i) { if (busy) return; busy = true; grab = null; hideAim(); hand(false); $('veil').classList.add('on'); setTimeout(() => { mode = m; body.classList.toggle('home', m === 'home'); cheer = 0; armTo = armA = 0; try { load(i); } finally { paintMenu(); frameOnce(); setTimeout(() => { $('veil').classList.remove('on'); busy = false; }, 60); } }, 400); }
-quilt.addEventListener('click', e => { const b = e.target.closest('.sq'); if (b) { wake(); play.tap(); go('aim', [...quilt.children].indexOf(b)); } });
+function go(m, i) { if (busy) return; busy = true; grab = null; hideAim(); hand(false); $('veil').classList.add('on'); setTimeout(() => { mode = m; body.classList.toggle('home', m === 'home'); hush(); cheer = 0; armTo = armA = 0; try { load(i); } finally { paintMenu(); frameOnce(); setTimeout(() => { $('veil').classList.remove('on'); busy = false; }, 60); } }, 400); }
+quilt.addEventListener('click', e => { const b = e.target.closest('.sq'); if (b) { wake(); prime(); play.tap(); go('aim', [...quilt.children].indexOf(b)); } });
 const tap = (id, f) => $(id).addEventListener('click', () => { wake(); play.tap(); f(); });
 tap('bHome', () => go('home', 8)); tap('bAgain', () => go('aim', idx)); tap('bNext', () => idx === HOLES.length - 1 ? go('home', 8) : go('aim', idx + 1));
-const mute = () => { setOn(!save.mute); $('bSound').classList.toggle('mute', save.mute); }; $('bSound').addEventListener('click', () => { wake(); save.mute = !save.mute; mem.put(save); mute(); play.tap(); }); mute();
+const sound = () => { setLevel(save.snd); $('bSound').dataset.s = save.snd; }; $('bSound').addEventListener('click', () => { wake(); prime(); save.snd = (save.snd + 1) % 3; mem.put(save); sound(); play.tap(); }); sound();
+addEventListener('pointerup', wake); // 아이패드는 손을 뗄 때 소리가 열려요
 
 // ---- 그리기 ----
 let vw = 0, vh = 0, last = 0, acc = 0, slow = 0, ratio = Math.min(devicePixelRatio || 1, 1.6);
@@ -147,12 +148,12 @@ function size() { if (vw === innerWidth && vh === innerHeight) return; vw = inne
 function tick(dt) {
   time += dt; acc = Math.min(acc + dt, .1); while (acc > 1 / 120) { step(1 / 120); acc -= 1 / 120; }
   if (mode === 'won') { endT += dt; if (endT > 1.5) body.classList.add('won'); }
-  if (mode === 'aim' && !grab) { idle += dt; if (idle > 5) hand(true); }
+  if (mode === 'aim' && !grab) { idle += dt; if (idle > 5) { hand(true); if (!told) { told = true; say('손가락으로 쭉 당겼다가 놓아 봐!'); } } }
   armA += (armTo - armA) * (1 - Math.exp(-dt * (armTo < 0 ? 26 : 12))); arm.rotation.set(armA * .25, 0, armA * -1.25);
   if (cheer) { man.position.y = hole.cup[1] + Math.abs(Math.sin(time * 6)) * 1.8; arm.rotation.set(-1.9, 0, Math.sin(time * 12) * .3); }
   for (const b of sewn) if (b.t < 1) { b.t = Math.min(1, b.t + dt * 3.4); b.m.scale.setScalar(Math.max(.01, 1.15 * (b.t < .6 ? b.t / .6 * 1.3 : lerp(1.3, 1, (b.t - .6) / .4)))); }
   if (ghost.visible) ghost.rotation.y += dt * 1.5; const g = surf(pos.x, pos.z).y, hgt = Math.max(0, pos.y - g - BR); blob.visible = ball.visible && mode !== 'won'; blob.position.set(pos.x + hgt * .5, g + .08, pos.z - hgt * .4); blob.scale.setScalar(1.05 + hgt * .05);
-  runParts(dt); hole.tick(time); if (Math.random() < dt * .07 && !document.hidden) play.bird(); size(); moveCam(dt);
+  runParts(dt); hole.tick(time); if (Math.random() < dt * .07 && !document.hidden) mode !== 'home' && HOLES[idx].water && Math.random() < .3 ? play.quack() : play.bird(); size(); moveCam(dt);
 }
 function frameOnce() { snap = true; tick(.0001); R.render(S, cam); }
 function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (document.hidden || busy && $('veil').classList.contains('on') || self.golfHold) return; tick(Math.min(.05, raw || .016)); R.render(S, cam); if (raw > .03 && raw < .5) { if (++slow > 90 && ratio > 1) { ratio = Math.max(1, ratio - .3); vw = 0; slow = 0; } } else slow = Math.max(0, slow - 1); } // 느린 기기에서는 조금 덜 또렷하게
