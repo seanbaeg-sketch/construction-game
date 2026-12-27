@@ -76,14 +76,17 @@ const hum=w=>{if(!AC||st.mute)return;for(const [at,len,f0,f1,v0,v1] of HUM[w]){c
  VOW[v0].forEach((f,k)=>{const b=AC.createBiquadFilter(),l=AC.createGain();b.type='bandpass';b.Q.value=[5,8,10][k];b.frequency.setValueAtTime(f,s);b.frequency.linearRampToValueAtTime(VOW[v1][k],s+len*.7);l.gain.value=[1,.42,.12][k];o.connect(b).connect(l).connect(g)});g.connect(AC.destination);o.start(s);o.stop(s+len+.02)}};
 
 /* ---------- 문제 만들기 ---------- */
-function numbers(o,i,L){let a,b;
- if(o===0){const lo=[2,6,9][L]+(L?0:i>>2),hi=[[3,4,5,5,6,7,8,9,10,10],[8,9,10,10,11,12,13,14,15,15],[12,13,14,15,16,17,18,19,20,20]][L][i],s=ri(lo,hi);a=ri(1,s-1);b=s-a;return{a,b,ans:s,tx:[a,'+',b]}}
- if(o===1){const hi=[[3,4,5,5,6,7,8,9,10,10],[8,9,10,10,11,12,13,14,15,15],[12,13,14,15,16,17,18,19,20,20]][L][i];a=ri(Math.max(2,hi-3),hi);b=ri(1,a-1);return{a,b,ans:a-b,tx:[a,'−',b]}}
+/* L: 난이도 0~2, i: 구간 안의 층 0~9. SUM은 더하기의 답과 빼기의 첫 수가 층마다 커지는 한도 */
+const SUM=[[8,9,10,11,12,13,14,16,18,20],[20,22,24,26,28,30,34,38,44,50],[50,55,60,65,70,75,80,85,90,99]];
+function numbers(o,i,L){let a,b;const hi=SUM[L][i],s=ri(hi-[2,5,9][L],hi),m=[2,4,11][L],late=i>4;
+ if(o===0){a=ri(m,s-m);b=s-a;return{a,b,ans:s,tx:[a,'+',b]}}
+ if(o===1){b=ri(m,s-m);return{a:s,b,ans:s-b,tx:[s,'−',b]}}
  /* 곱하기는 b개씩 a묶음, 나누기는 a명이 똑같이 나누기 */
- if(o===2){a=L===0?ri(2,i<4?2:3):L===1?ri(2,5):ri(2,i<4?6:9);b=L===0?ri(i<2?1:2,i<4?3:i<7?4:5):ri(2,5);return{a,b,ans:a*b,tx:[b,'×',a]}}
- a=L===0?ri(2,i<5?2:3):L===1?ri(2,4):ri(2,5);b=L===0?ri(1,i<3?3:4):L===1?ri(2,5):ri(2,6);return{a,b,ans:b,tx:[a*b,'÷',a]}}
+ if(o===2){a=[ri(2,late?6:4),ri(2,9),ri(3,9)][L];b=[ri(2,late?5:4),ri(2,late?6:5),ri(late?5:3,9)][L];return{a,b,ans:a*b,tx:[b,'×',a]}}
+ a=[ri(2,late?4:3),ri(2,5),ri(3,6)][L];b=[ri(2,late?5:4),ri(late?4:2,8),ri(late?6:4,9)][L];return{a,b,ans:b,tx:[a*b,'÷',a]}}
 function ask(){let v,k=0;do v=numbers(op,n-op*PER,Math.min(2,st.lv));while(v.tx.join('')===lastQ&&k++<20);lastQ=v.tx.join('');
- const near=[1,2,3,4].flatMap(d=>[v.ans-d,v.ans+d]).filter(x=>x>0),o=[v.ans];while(o.length<3){const x=near[Math.min(near.length-1,Math.floor(Math.random()*4))];if(!o.includes(x))o.push(x)}
+ /* 헷갈리기 쉬운 답: 하나 둘 차이, 십의 자리 실수, 한 묶음 더하거나 덜 센 수 */
+ const near=[...new Set([1,2,...(op<2&&v.ans>10?[10]:[]),...(op===2?[v.a,v.b]:[])].flatMap(d=>[v.ans-d,v.ans+d]))].filter(x=>x>0&&x!==v.ans),o=[v.ans];while(o.length<3){const x=rnd(near);if(!o.includes(x))o.push(x)}
  o.sort(()=>Math.random()-.5);
  q={...v,op,opts:o.map(x=>({v:x,bad:false,sh:0})),kind:rnd(KINDS),items:[],hint:null,ok:0,cnt:0};
  const add=(m,f)=>{for(let i=0;i<m;i++)q.items.push({n:0,pop:0,...f(i)})};
@@ -94,8 +97,9 @@ function ask(){let v,k=0;do v=numbers(op,n-op*PER,Math.min(2,st.lv));while(v.tx.
  layout();for(const i of q.items){i.x=i.tx;i.y=i.ty}mode='ask';S={t:0}}
 
 /* ---------- 자리 잡기 ---------- */
-const cell=(m,w,hh)=>{let best=0,c=1;for(let k=1;k<=m;k++){const s=Math.min(w/k,hh/Math.ceil(m/k));if(s>best+.5){best=s;c=k}}return{s:Math.min(best,82),c}};
-const put=(list,m,b,s0)=>{const g=cell(m,b.w,b.h),s=Math.min(g.s,s0||99),rows=Math.ceil(m/g.c);list.forEach((it,i)=>{const r=Math.floor(i/g.c),inRow=Math.min(g.c,m-r*g.c);it.tx=b.x+b.w/2+((i%g.c)-(inRow-1)/2)*s;it.ty=b.y+b.h/2+(r-(rows-1)/2)*s;it.s=s})};
+/* 더하기와 빼기에서 열 개가 넘으면 다섯이나 열 개씩 줄을 맞춰요 */
+const cell=(m,w,hh)=>{let best=0,c=1;for(let k=1;k<=m;k++){if(q.op<2&&m>10&&k!==5&&k!==10)continue;const s=Math.min(w/k,hh/Math.ceil(m/k));if(s>best+.5){best=s;c=k}}return{s:Math.min(best,82),c}};
+const put=(list,m,b,s0)=>{const g=cell(m,b.w,b.h),s=Math.min(g.s,s0||99),rows=Math.ceil(m/g.c);list.forEach((it,i)=>{const r=Math.floor(i/g.c),inRow=q.op<2&&m>10?g.c:Math.min(g.c,m-r*g.c);it.tx=b.x+b.w/2+((i%g.c)-(inRow-1)/2)*s;it.ty=b.y+b.h/2+(r-(rows-1)/2)*s;it.s=s})};
 const pad=(b,k,top=0)=>({x:b.x+k,y:b.y+k+top,w:b.w-k*2,h:b.h-k*2-top});
 function layout(){if(!q)return;const R={x:PN.x+18,y:PN.y+116,w:PN.w-36,h:PN.h-134},I=q.items;q.boxes=[];
  if(q.op===0){const w=(R.w-46)/2;q.boxes=[{...R,w},{...R,x:R.x+w+46,w}];const s=Math.min(cell(q.a,w-20,R.h-20).s,cell(q.b,w-20,R.h-20).s);[0,1].forEach(k=>put(I.filter(i=>i.box===k),k?q.b:q.a,pad(q.boxes[k],10),s))}
@@ -181,14 +185,14 @@ function hook(){rr(X,h.x-24,jib-7,48,18,5,'#ef4b3a');li(X,'#3b2a1c',4,h.x,jib+8,
 const arrow=(x,y)=>{y+=Math.sin(t*6)*9;X.strokeStyle='#fff';X.lineWidth=9;X.lineJoin='round';X.beginPath();for(const [a,b] of[[-13,-58],[13,-58],[13,-28],[29,-28],[0,2],[-29,-28],[-13,-28]])X.lineTo(x+a,y+b);X.closePath();X.stroke();X.fillStyle='#ef4b3a';X.fill()};
 const starAt=(x,y,r,c='#ffc21a')=>{X.fillStyle=c;X.strokeStyle='#e59f00';X.lineWidth=r*.09;X.lineJoin='round';X.beginPath();for(let i=0;i<10;i++){const a=-1.571+i*.6283,k=i%2?r*.48:r;X.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k)}X.closePath();X.fill();X.stroke()};
 function question(){const o=OPS[q.op],c=o.c[0];rr(X,PN.x,PN.y+6,PN.w,PN.h,28,'#0003');rr(X,PN.x,PN.y,PN.w,PN.h,28,'#fff');
- const mx=PN.x+PN.w/2,ey=PN.y+62,sp=92,x0=mx-sp*2,two=q.op===0;txt(q.tx[0],x0,ey,84,two?'#2f7fd0':'#3b2a1c');sign(X,q.tx[1],x0+sp,ey,24,c);txt(q.tx[2],x0+sp*2,ey,84,two?'#e0791a':q.op===1?'#ef4b3a':'#3b2a1c');sign(X,'=',x0+sp*3,ey,24,'#3b2a1c');
- if(q.ok)txt(q.ans,x0+sp*4,ey,84*(1+Math.max(0,.4-q.ok)),'#2fb457');else{X.setLineDash([10,8]);X.strokeStyle='#b9a994';X.lineWidth=5;X.strokeRect(x0+sp*4-36,ey-38,72,76);X.setLineDash([]);txt('?',x0+sp*4,ey,58,'#b9a994')}
+ const mx=PN.x+PN.w/2,ey=PN.y+62,big=Math.max(q.tx[0],q.tx[2],q.ans)>9,f=big?76:84,sp=big?Math.min(106,(PN.w-100)/4):92,x0=mx-sp*2,two=q.op===0;txt(q.tx[0],x0,ey,f,two?'#2f7fd0':'#3b2a1c');sign(X,q.tx[1],x0+sp,ey,24,c);txt(q.tx[2],x0+sp*2,ey,f,two?'#e0791a':q.op===1?'#ef4b3a':'#3b2a1c');sign(X,'=',x0+sp*3,ey,24,'#3b2a1c');
+ if(q.ok)txt(q.ans,x0+sp*4,ey,f*(1+Math.max(0,.4-q.ok)),'#2fb457');else{X.setLineDash([10,8]);X.strokeStyle='#b9a994';X.lineWidth=5;X.strokeRect(x0+sp*4-36,ey-38,72,76);X.setLineDash([]);txt('?',x0+sp*4,ey,58,'#b9a994')}
  const T=['#e3f0ff','#ffeeda'];q.boxes.forEach((b,i)=>{
   if(q.op===2){for(const s of[.25,.75]){ci(X,b.x+b.w*s,b.y+b.h+6,13,'#33302e');ci(X,b.x+b.w*s,b.y+b.h+6,6,'#dfe5ea')}rr(X,b.x,b.y,b.w,b.h,14,'#cfeed4')}
   else if(q.op===3){face(b.x+b.w/2,b.y-16,1.35);rr(X,b.x,b.y,b.w,b.h,14,'#eedffa')}
   else rr(X,b.x,b.y,b.w,b.h,18,q.op===0?T[i]:'#f1f4f6')});
  if(q.op===0)sign(X,'+',q.boxes[0].x+q.boxes[0].w+23,q.boxes[0].y+q.boxes[0].h/2,14,c);
- for(const i of q.items){const s=i.s*(1+Math.max(0,i.pop)*.5);item(q.kind,i.x,i.y,s*.94,i.out);if(i.out)for(const d of[-1,1])li(X,'#ef4b3a',Math.max(4,i.s*.1),i.x-i.s*.3,i.y-i.s*.3*d,i.x+i.s*.3,i.y+i.s*.3*d);if(i.n){const r=Math.max(12,i.s*.27);ci(X,i.x,i.y,r+2,'#fff');ci(X,i.x,i.y,r,'#2fb457');txt(i.n,i.x,i.y,r*1.35,'#fff')}}
+ for(const i of q.items){const s=i.s*(1+Math.max(0,i.pop)*.5);item(q.kind,i.x,i.y,s*.94,i.out);if(i.out)for(const d of[-1,1])li(X,'#ef4b3a',Math.max(4,i.s*.1),i.x-i.s*.3,i.y-i.s*.3*d,i.x+i.s*.3,i.y+i.s*.3*d);if(i.n){const r=Math.max(10,i.s*.27);ci(X,i.x,i.y,r+2,'#fff');ci(X,i.x,i.y,r,'#2fb457');txt(i.n,i.x,i.y,r*1.35,'#fff')}}
  for(const b of q.opts){const sel=q.ok&&b===q.from;if(q.ok&&!sel)continue;const x=b.x+Math.sin(b.sh*50)*b.sh*22,y=b.y-(sel?Math.min(1,q.ok*3)*10:0);const off=b.bad||q.hint;rr(X,x,y+7,b.w,b.h,14,'#0004');rr(X,x,y,b.w,b.h,14,sel?'#2fb457':b.bad?'#aab3bb':off?'#e8d59a':'#ffc21a');X.fillStyle='#ffffff55';X.fillRect(x+8,y+5,b.w-16,7);txt(b.v,x+b.w/2,y+b.h/2+2,84,sel?'#fff':b.bad?'#7f8990':off?'#8d7a5a':'#3b2a1c')}}
 function draw(){const gy=G+C;highSky(X,W,H,gy,t);if(mode==='menu')return;
  rr(X,cx-FW/2-20,gy-4,FW+40,16,4,'#b9c2ca');if(!(mode==='party'&&S.all))crane(gy);
