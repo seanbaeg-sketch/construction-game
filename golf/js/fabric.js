@@ -66,7 +66,10 @@ export function golfer() {
   stitch(d, [[-.28, 4.32, 1.08], [0, 4.2, 1.12], [.28, 4.32, 1.08]], C.clay, .05, .95); stitch(d, [[0, 1.2, 1.12], [0, 1.8, 1.16], [0, 2.4, 1.16], [0, 3, 1.1]], C.clay, .07);
   const arm = new T.Group(); arm.position.set(0, 3.1, .5); d.add(arm); // 팔과 채가 같이 흔들려요
   for (const s of [-1, 1]) { const a = add(arm, new T.Mesh(new T.CapsuleGeometry(.34, 1.4, 6, 12), mat(W)), s * .68, -.75, .8); a.rotation.set(-.85, 0, -s * .6); }
-  add(arm, orb(.42, C.y), 0, -1.35, 1.5); const sh = add(arm, cyl(.1, .1, 2.6, '#E8E4D4', 8), 0, -2, 2.4); sh.rotation.x = -.95; add(arm, box(1.5, .7, .8, .3, C.clay), .2, -2.55, 3.5);
+  add(arm, orb(.42, C.y), 0, -1.35, 1.5); const sh = add(arm, cyl(.09, .09, 3.4, '#E8E4D4', 8), 0, -2.05, 2.75); sh.rotation.x = -1.12;
+  // 채 셋: 드라이버(큰 나무 머리), 아이언(납작한 쇠), 퍼터
+  const dr = add(arm, orb(.72, C.clay), 0, -2.65, 4.25); dr.scale.set(1.25, .72, 1); const ir = add(arm, box(.26, 1.05, 1.15, .1, '#C9D2D0'), 0, -2.55, 4.3); ir.rotation.z = .35; const pt = add(arm, box(.42, .5, 1.7, .15, C.y2), 0, -2.7, 4.2);
+  d.userData.club = n => { dr.visible = n === 'driver'; ir.visible = n === 'iron'; pt.visible = n === 'putter'; }; d.userData.club('driver');
   d.userData.arm = arm; return d;
 }
 function duck(s = 1) { const g = new T.Group(), Y = '#F5CF57'; const b = add(g, orb(1.3, Y), 0, .7, 0); b.scale.set(1, .75, 1.35); add(g, orb(.8, Y), 0, 2, 1); const k = add(g, new T.Mesh(new T.ConeGeometry(.34, .8, 12), mat('#D9683C')), 0, 1.9, 1.95); k.rotation.x = Math.PI / 2; for (const x of [-1, 1]) add(g, new T.Mesh(new T.SphereGeometry(.12, 8, 6), new T.MeshBasicMaterial({ color: C.g })), x * .4, 2.2, 1.65); g.scale.setScalar(s); return g; }
@@ -96,7 +99,7 @@ export const GREEN = 9.5;
 export function buildHole(S, H, seed) {
   const G = new T.Group(); S.add(G); const rand = rng(seed * 97 + 41), water = H.water || [], sand = H.sand || [], isle = H.isle, br = H.bridge, [cx, cz] = H.cup;
   // 길을 부드러운 곡선으로
-  const curve = new T.CatmullRomCurve3(H.route.map(([x, z]) => new T.Vector3(x, 0, z))), route = curve.getSpacedPoints(26).map(p => [p.x, p.z]);
+  const curve = new T.CatmullRomCurve3(H.route.map(([x, z]) => new T.Vector3(x, 0, z))), route = curve.getSpacedPoints(Math.round(curve.getLength() / 2.6)).map(p => [p.x, p.z]);
   const toRoute = (x, z) => { let d = 1e9, at = route[0]; for (const p of [...route, H.cup]) { const e = Math.hypot(p[0] - x, p[1] - z); if (e < d) { d = e; at = p; } } return [d, at]; };
   const wave = (x, z) => 5 * Math.sin(x * .021 + 1) * Math.cos(z * .018) + 3 * Math.sin(z * .035 + x * .01) + 2;
   const wetK = (x, z) => water.reduce((m, w) => Math.min(m, inW(w, x, z)), 9);
@@ -125,7 +128,7 @@ export function buildHole(S, H, seed) {
     if (sew) { const k = 1.5, R = [[x0 + k, z0 + k], [x1 - k, z0 + k], [x1 - k, z1 - k], [x0 + k, z1 - k]]; for (let e = 0; e < 4; e++) { const [ax, az] = R[e], [bx, bz] = R[(e + 1) % 4], n = Math.floor(Math.hypot(bx - ax, bz - az) / 2.6); for (let i = 0; i < n; i++) seams.push([.25, .72].map(o => { const t = (i + o) / n, p = warp(lerp(ax, bx, t), lerp(az, bz, t)); return [p[0], hill(...p) - .22, p[1]]; })); } }
   };
   const cut = (x0, z0, x1, z1, min, out) => { const w = x1 - x0, d = z1 - z0; if ((w < min * 2 && d < min * 2) || (w < min * 2.6 && d < min * 2.6 && rand() < .3)) return out.push([x0, z0, x1, z1]); const t = .38 + rand() * .24; if (w > d) { const m = x0 + w * t; cut(x0, z0, m, z1, min, out); cut(m, z0, x1, z1, min, out); } else { const m = z0 + d * t; cut(x0, z0, x1, m, min, out); cut(x0, m, x1, z1, min, out); } };
-  { const o = [], cols = ['#2F8048', '#37894D', '#2A7543', '#409355', '#32834A']; cut(-130, -210, 130, 60, 18, o); for (const r of o) patch(...r, cols[Math.floor(rand() * 5)], rand() < .5 ? '#8CC47A' : null); }
+  { const o = [], cols = ['#2F8048', '#37894D', '#2A7543', '#409355', '#32834A']; cut(-135, -265, 135, 60, 20, o); for (const r of o) patch(...r, cols[Math.floor(rand() * 5)], rand() < .5 ? '#8CC47A' : null); }
   const mesh = (pos, idx, m, uv) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv || pos.flatMap((_, i) => i % 3 ? [] : [pos[i] / 14, pos[i + 2] / 14]), 2)); g.setIndex(idx); g.computeVertexNormals(); const o = new T.Mesh(g, m); o.receiveShadow = true; G.add(o); return o; };
   for (const [col, p] of Object.entries(patches)) mesh(p.pos, p.idx, mat(col, { k: 'ground', bs: 3 }), p.uv);
   const sew = (pts, col, r = .2, fill = .58) => { if (!pts.length) return; const m = new T.InstancedMesh(cap, threadMat(col), pts.length); pts.forEach(([a, b], i) => place(m, i, a, a.map((w, k) => lerp(w, b[k], fill)), r)); G.add(m); };
@@ -151,10 +154,10 @@ export function buildHole(S, H, seed) {
   const pad = (x, z, r, top, col, thread) => { const m = new T.Mesh(new T.CylinderGeometry(r, r + .8, 2.4, 64), mat(col, { k: 'ground', bs: 2 })); m.position.set(x, top - 1.2, z); m.receiveShadow = true; G.add(m); const g = new T.Group(); g.position.set(x, 0, z); stitch(g, ring(r - .9, Math.round(r * 2.4), top + .05), thread, .19); G.add(g); };
   if (isle) pad(...isle.at, isle.r, .9, '#62B152', C.c);
   const gy = isle ? .95 : .62; pad(cx, cz, GREEN, gy, '#9AD67C', C.y);
-  const hole = new T.Mesh(new T.CircleGeometry(1.75, 36), new T.MeshBasicMaterial({ color: '#0B241B' })); hole.rotation.x = -Math.PI / 2; hole.position.set(cx, gy + .04, cz); G.add(hole);
-  { const g = new T.Group(); g.position.set(cx, 0, cz); stitch(g, ring(2.1, 14, gy + .08), '#FFFDF6', .16); G.add(g); }
-  const pole = new T.Mesh(new T.CylinderGeometry(.18, .18, 13, 10), mat(C.c)); pole.position.set(cx, gy + 6.4, cz); pole.castShadow = true; G.add(pole);
-  const fg = new T.PlaneGeometry(6.6, 4.2, 12, 4); fg.translate(3.3, 0, 0); const flag = new T.Mesh(fg, new T.MeshStandardMaterial({ color: C.y, roughness: 1, bumpMap: bump.small, bumpScale: 2, side: T.DoubleSide, emissive: C.y, emissiveIntensity: .38 })); flag.position.set(cx, gy + 10.7, cz); flag.castShadow = true; G.add(flag);
+  const hole = new T.Mesh(new T.CircleGeometry(1.35, 36), new T.MeshBasicMaterial({ color: '#0B241B' })); hole.rotation.x = -Math.PI / 2; hole.position.set(cx, gy + .04, cz); G.add(hole);
+  { const g = new T.Group(); g.position.set(cx, 0, cz); stitch(g, ring(1.7, 12, gy + .08), '#FFFDF6', .14); G.add(g); }
+  const pole = new T.Mesh(new T.CylinderGeometry(.2, .2, 17, 10), mat(C.c)); pole.position.set(cx, gy + 8.4, cz); pole.castShadow = true; G.add(pole);
+  const fg = new T.PlaneGeometry(8, 5, 12, 4); fg.translate(4, 0, 0); const flag = new T.Mesh(fg, new T.MeshStandardMaterial({ color: C.y, roughness: 1, bumpMap: bump.small, bumpScale: 2, side: T.DoubleSide, emissive: C.y, emissiveIntensity: .38 })); flag.position.set(cx, gy + 14.3, cz); flag.castShadow = true; G.add(flag);
 
   // 하얀 벙커
   { const edge = [], sm = mat('#FFFBEF', { k: 'ground', bs: 1.1 }), lm = mat('#4C9A48', { k: 'ground', bs: 2 }); for (const [x, z, r, a] of sand) { const n = 48, ph = x + z, at = (t, k) => { const R = 1 + .2 * Math.sin(t * 2 + ph) + .13 * Math.sin(t * 3 + ph * 2), u = Math.cos(t) * R * r * k, w = Math.sin(t) * R * r * k * .7; return [x + u * Math.cos(a) - w * Math.sin(a), z + u * Math.sin(a) + w * Math.cos(a)]; };
@@ -173,11 +176,11 @@ export function buildHole(S, H, seed) {
   const trunks = [];
   { const tr = [], F = [], cols = ['#1E5B3B', '#28693F', '#184D34', '#31764A'], pine = (x, z, h) => { const y = hill(x, z), lean = (rand() - .5) * 1.4; tr.push([[x, y - 1, z], [x + lean, y + h, z]]); for (let k = 0, n = 9 + Math.floor(rand() * 4); k < n; k++) { const a = rand() * 6.28, f = k / n, d = k ? .8 + f * 2.6 + rand() * 1.3 : 0; F.push([x + lean + Math.cos(a) * d, y + h + 1.4 - f * h * .45, z + Math.sin(a) * d, 1.35 + rand() * .8 + f * .75, .52, cols[Math.floor(rand() * 4)]]); } };
     for (const [x, z, h] of H.pines || []) { pine(x, z, h); trunks.push([x, z, h]); }
-    for (let i = 0, t = 0; i < 80 && t < 3000; t++) { const x = (rand() - .5) * 220, z = 20 - rand() * 200; if (!free(x, z, 21)) continue; i++; pine(x, z, 18 + rand() * 12); }
+    for (let i = 0, t = 0; i < 105 && t < 4000; t++) { const x = (rand() - .5) * 230, z = 20 - rand() * 250; if (!free(x, z, 21)) continue; i++; pine(x, z, 18 + rand() * 12); }
     const o = new T.InstancedMesh(new T.CylinderGeometry(.34, .62, 1, 10), mat('#94633F', { bs: 5 }), tr.length); tr.forEach(([a, b], i) => { v1.set(...a); v2.set(...b); const L = v1.distanceTo(v2); q.setFromUnitVectors(UP, v3.copy(v2).sub(v1).normalize()); M.compose(v1.add(v2).multiplyScalar(.5), q, sc.set(1, L, 1)); o.setMatrixAt(i, M); }); o.castShadow = true; G.add(o); cloud(F, puff(14, 9), mat('#FFFFFF', { k: 'tree', bs: 9 }));
-    const B = []; for (let i = 0, t = 0; i < 60 && t < 2000; t++) { const x = (rand() - .5) * 220, z = 20 - rand() * 200, r = 2 + rand() * 3; if (!free(x, z, 19 + r)) continue; i++; B.push([x, hill(x, z) + r * .72, z, r, .94, ['#2A6B45', '#1C5538', '#3B8250', '#4B9159'][Math.floor(rand() * 4)]]); } cloud(B, puff(22, 16), mat('#FFFFFE', { k: 'tree', bs: 9 })); }
+    const B = []; for (let i = 0, t = 0; i < 70 && t < 2500; t++) { const x = (rand() - .5) * 230, z = 20 - rand() * 250, r = 2 + rand() * 3; if (!free(x, z, 19 + r)) continue; i++; B.push([x, hill(x, z) + r * .72, z, r, .94, ['#2A6B45', '#1C5538', '#3B8250', '#4B9159'][Math.floor(rand() * 4)]]); } cloud(B, puff(22, 16), mat('#FFFFFE', { k: 'tree', bs: 9 })); }
   { const P = ['#D93A7C', '#EC6FA3', '#F6A9C6', '#FFF6F4', '#E4527F', '#C92B6C'], L = [], bank = (x, z, n, w, a) => { const main = Math.floor(rand() * 6); for (let i = 0; i < n * 1.9; i++) { const u = (rand() + rand() - 1) * w, t = (rand() - .5) * 4, X = x + u * Math.cos(a) - t * Math.sin(a), Z = z + u * Math.sin(a) + t * Math.cos(a), r = .7 + rand() * .85; if (wetK(X, Z) < 1.1 || sand.some(b => bunkerAt(b, X, Z) < 1.35) || Math.hypot(X - cx, Z - cz) < GREEN + 1.5) continue; L.push([X, hill(X, Z) + r * .55, Z, r, .82, rand() < .6 ? P[main] : rand() < .22 ? '#3E8A4B' : P[Math.floor(rand() * 6)]]); } };
-    for (const f of H.flowers || []) bank(...f); for (let i = 0, t = 0; i < 12 && t < 800; t++) { const x = (rand() - .5) * 110, z = -10 - rand() * 120; if (!free(x, z, 17) || toRoute(x, z)[0] > 40) continue; i++; bank(x, z, 13, 6, rand() * 3); } cloud(L, puff(12, 8), mat('#FFFFFD', { k: 'tree', bs: 10 })); }
+    for (const f of H.flowers || []) bank(...f); for (let i = 0, t = 0; i < 15 && t < 1000; t++) { const x = (rand() - .5) * 110, z = -10 - rand() * 160; if (!free(x, z, 17) || toRoute(x, z)[0] > 40) continue; i++; bank(x, z, 13, 6, rand() * 3); } cloud(L, puff(12, 8), mat('#FFFFFD', { k: 'tree', bs: 10 })); }
   if (H.house) clubhouse(G, ...H.house);
 
   return { G, surface, toRoute, trunks, cup: [cx, gy, cz], route,
@@ -189,7 +192,7 @@ export function buildHole(S, H, seed) {
 export function world(canvas) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = .92;
-  const S = new T.Scene(); S.fog = new T.Fog('#DDEEE6', 130, 330); const cam = new T.PerspectiveCamera(40, 1, .5, 1200);
+  const S = new T.Scene(); S.fog = new T.Fog('#DDEEE6', 150, 370); const cam = new T.PerspectiveCamera(40, 1, .5, 1200);
   { const g = new T.SphereGeometry(800, 32, 48), p = g.attributes.position, col = [], lo = new T.Color('#DDEEE6'), hi = new T.Color('#3E9BD6'), c = new T.Color(); for (let i = 0; i < p.count; i++) { c.copy(lo).lerp(hi, clamp(p.getY(i) / 240) ** .75); col.push(c.r, c.g, c.b); } g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); S.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }))); }
   S.add(new T.HemisphereLight('#FFFFFF', '#7FA37A', 1.5)); const sun = new T.DirectionalLight('#FFF1CF', 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .35; S.add(sun, sun.target);
   const cm = new T.MeshStandardMaterial({ color: '#FFFDF6', roughness: 1, fog: false }); for (const [x, y, z, s] of [[-105, 46, -300, 1.5], [30, 62, -340, 1.8], [150, 44, -320, 1.4], [-190, 70, -330, 1.6]]) { const g = new T.Group(); for (const [a, b, r] of [[-9, 0, 5], [-2, 2.4, 7], [6, .6, 5.6], [12, -.8, 3.6]]) { const e = new T.Mesh(new T.SphereGeometry(r, 24, 16), cm); e.position.set(a, b, 0); e.scale.z = .5; g.add(e); } g.position.set(x, y, z); g.scale.setScalar(s); S.add(g); }

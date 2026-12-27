@@ -51,7 +51,8 @@ export const play = {
     const s = Math.round(k * 7); if (s !== pull) { if (pull !== null && s > 0) tone(220 * 2 ** (s / 7), 0, .1, .13, 'triangle'); pull = s; } },
   relax() { pull = null; },
   near() { bell(1175, 0, .12); },
-  hit(k) { hiss(1800, 0, .06, .7); tone(520, 0, .1, .4, 'triangle', 170); hiss(500, .03, .45, .1 + k * .16, 1900); },
+  putt() { tone(760, 0, .06, .3, 'triangle', 420); },
+  hit(k, wood) { if (wood) { hiss(3400, 0, .035, .9); tone(1250, 0, .16, .22, 'triangle', 980); } hiss(1800, 0, .06, .7); tone(520, 0, .1, .4, 'triangle', 170); hiss(500, .03, .45, .1 + k * .16, 1900); },
   sew() { tone(420, 0, .12, .35, 'sine', 880); bell(1047, .06, .16); },
   stone() { tone(980, 0, .05, .25, 'square', 700); tone(1300, .03, .08, .14, 'triangle', 900); }, // 돌다리 또각
   quack() { for (const t of [0, .2]) { tone(330, t, .13, .07, 'sawtooth', 230); hiss(1100, t, .12, .08, 800); } },
