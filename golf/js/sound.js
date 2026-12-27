@@ -13,7 +13,7 @@ export function wake() {
   } catch { A = null; }
 }
 const apply = () => { if (!A) return; const t = A.currentTime; out.gain.setTargetAtTime(level === 2 ? 0 : .7, t, .03); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(level ? 0 : 1, t, .1); brook.gain.setTargetAtTime(wet ? .035 : 0, t, .4); };
-export const setLevel = v => { level = v; if (v === 2) hush(); apply(); };
+export const setLevel = v => { level = v; apply(); };
 export const setWater = v => { wet = v; apply(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { hush(); A?.suspend().catch(() => {}); } else A?.resume().catch(() => {}); }); // 게임을 나가면 조용히
 
@@ -29,13 +29,18 @@ function band() {
 }
 const duck = s => { if (!A || level) return; const t = A.currentTime; mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(.22, t, .06); mus.gain.setTargetAtTime(1, t + s, .3); }; // 효과음과 목소리가 잘 들리게
 
-// ---- 목소리: 기기에 든 한국어 목소리로 짧게 말해요 ----
-const talk = self.speechSynthesis; let primed = false, timer = 0;
-export function hush() { clearTimeout(timer); try { talk?.cancel(); } catch { /* 괜찮아요 */ } }
-export function prime() { if (primed || !talk) return; primed = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; talk.speak(u); } catch { /* 목소리가 없어도 놀 수 있어요 */ } }
-export function say(list, wait = 0) {
-  if (!talk) return; clearTimeout(timer); const s = Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list;
-  timer = setTimeout(() => { if (level === 2 || document.hidden) return; try { const v = talk.getVoices().find(v => /^ko/i.test(v.lang)); if (!v) return; talk.cancel(); const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.pitch = 1.25; u.rate = 1; duck(2.2); talk.speak(u); } catch { /* 괜찮아요 */ } }, wait);
+// ---- 인형 소리: 말 대신 "우와!", "어어?" 같은 짧은 흥얼거림 ----
+const VOW = { a: [880, 1450, 2900], o: [520, 920, 2800], u: [390, 950, 2700], i: [340, 2500, 3300], e: [640, 1150, 2850] };
+// 한 마디: [시작(초), 길이, 처음 음, 끝 음, 처음 모음, 끝 모음]
+const SAY = { wow: [[0, .2, 300, 400, 'u', 'u'], [.17, .55, 430, 330, 'a', 'a']], yay: [[0, .24, 390, 480, 'i', 'a'], [.27, .55, 590, 540, 'o', 'o']], oops: [[0, .22, 400, 370, 'e', 'e'], [.28, .45, 370, 240, 'e', 'o']], huh: [[0, .32, 300, 460, 'e', 'e']], hum: [[0, .16, 330, 330, 'u', 'u'], [.2, .16, 392, 392, 'u', 'u'], [.4, .34, 494, 480, 'u', 'o']] };
+let timer = 0;
+export const hush = () => clearTimeout(timer);
+export function say(name, wait = 0) {
+  clearTimeout(timer); timer = setTimeout(() => { if (!A || A.state !== 'running') return; const w = Array.isArray(name) ? name[Math.floor(Math.random() * name.length)] : name; duck(.9);
+    for (const [at, len, f0, f1, v0, v1] of SAY[w]) { const t = A.currentTime + .02 + at, o = A.createOscillator(), g = A.createGain(), lfo = A.createOscillator(), dep = A.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); lfo.frequency.value = 6; dep.gain.value = 6; lfo.connect(dep).connect(o.frequency);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.62, t + .05); g.gain.setValueAtTime(.62, t + len * .55); g.gain.linearRampToValueAtTime(0, t + len);
+      VOW[v0].forEach((f, k) => { const q = A.createBiquadFilter(), l = A.createGain(); q.type = 'bandpass'; q.Q.value = [5, 8, 10][k]; q.frequency.setValueAtTime(f, t); q.frequency.linearRampToValueAtTime(VOW[v1][k], t + len * .7); l.gain.value = [1, .42, .12][k]; o.connect(q).connect(l).connect(g); });
+      g.connect(out); o.start(t); lfo.start(t); o.stop(t + len + .02); lfo.stop(t + len + .02); } }, wait);
 }
 function tone(f, t = 0, len = .3, vol = .3, type = 'sine', to = f) { if (!A) return; const o = A.createOscillator(), g = A.createGain(), s = A.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); o.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + .008); g.gain.exponentialRampToValueAtTime(.001, s + len); o.connect(g).connect(out); o.start(s); o.stop(s + len + .02); }
 function hiss(f, t, len, vol, to = f, type = 'bandpass') { if (!A) return; const b = A.createBufferSource(), g = A.createGain(), q = A.createBiquadFilter(), s = A.currentTime + t; b.buffer = noise; q.type = type; q.frequency.setValueAtTime(f, s); q.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(vol, s); g.gain.exponentialRampToValueAtTime(.001, s + len); b.connect(q).connect(g).connect(out); b.start(s); b.stop(s + len); }
@@ -56,6 +61,7 @@ export const play = {
   splash() { hiss(900, 0, .5, .6, 260, 'lowpass'); for (let i = 0; i < 4; i++) tone(330 + i * 130, .12 + i * .08, .1, .16, 'sine', 640 + i * 150); for (const t of [.62, .84]) { tone(330, t, .13, .1, 'sawtooth', 230); hiss(1100, t, .12, .12, 800); } },
   hop() { tone(300, 0, .32, .22, 'sine', 760); },
   cup() { duck(1.6); tone(700, 0, .14, .3, 'sine', 180); tone(230, .13, .1, .25, 'triangle', 140); [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => bell(f, .35 + i * .13, .26)); },
+  clap(n = 16) { for (let i = 0; i < n; i++) { const t = i * .085 + Math.random() * .05; hiss(1100 + Math.random() * 900, t, .07, .6 * Math.min(1, (n - i) / 5)); } }, // 짝짝짝
   party() { duck(2.4); [523, 523, 659, 784, 784, 659, 784, 1047, 988, 1047, 1319, 1568].forEach((f, i) => { bell(f, i * .17, .24); if (i % 2 === 0) tone(f / 4, i * .17, .28, .16, 'triangle'); }); },
   bird() { for (let i = 0; i < 3; i++) tone(2300 + Math.random() * 500, i * .13, .09, .03, 'sine', 3000); },
 };
